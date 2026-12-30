@@ -1,0 +1,20 @@
+name: Koja masina je slobodna
+
+on:
+  push:
+    branches: [instagram]
+    paths:
+      - ".github/workflows/masine.yml"
+
+permissions: {}
+
+jobs:
+  masina:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: echo radi
