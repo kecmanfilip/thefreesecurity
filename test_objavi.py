@@ -50,6 +50,9 @@ class Meta(BaseHTTPRequestHandler):
             return self.reply({"data": [{"quota_usage": state["used"], "config": {"quota_total": 100}}]})
         if path == "parent":
             return self.reply({"status_code": state["status"]})
+        if path in ("c1", "c2"):
+            queue = state["children"].get(path)
+            return self.reply({"status_code": queue.pop(0) if queue else "FINISHED"})
         return self.reply({"permalink": "https://www.instagram.com/p/test/"})
 
     def do_POST(self):
@@ -81,7 +84,7 @@ class Base(unittest.TestCase):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Meta)
         self.server.state = {
             "seen": [], "username": "tfs_test", "used": 0, "status": "FINISHED",
-            "publish": "ok", "published": 0, "containers": 0,
+            "publish": "ok", "published": 0, "containers": 0, "children": {},
         }
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -201,6 +204,26 @@ class PublishTests(Base):
         self.assertEqual((result["stanje"], result["faza"]), ("greska", "cekanje"))
         self.assertEqual(self.server.state["published"], 0)
 
+    def test_parent_is_made_only_after_every_slide_is_finished(self):
+        self.post()
+        self.push("objava")
+        self.server.state["children"] = {"c2": ["IN_PROGRESS"]}
+        self.assertEqual(self.publish()["stanje"], "objavljeno")
+        calls = [(method, path) for method, path, _ in self.server.state["seen"]]
+        polls = [i for i, call in enumerate(calls) if call == ("GET", "c2")]
+        parent = [i for i, call in enumerate(calls) if call == ("POST", "123/media")][-1]
+        self.assertEqual(len(polls), 2)
+        self.assertLess(polls[-1], parent)
+
+    def test_one_slide_in_error(self):
+        self.post()
+        self.push("objava")
+        self.server.state["children"] = {"c2": ["ERROR"]}
+        result = self.publish()
+        self.assertEqual((result["stanje"], result["faza"]), ("greska", "cekanje"))
+        self.assertEqual((self.server.state["containers"], self.server.state["published"]), (2, 0))
+        self.assertNotIn("parent", [path for _, path, _ in self.server.state["seen"]])
+
     def test_drop_during_media_publish_is_unknown_and_never_retried(self):
         self.post()
         self.push("objava")
@@ -238,6 +261,26 @@ class MainTests(Base):
         self.assertNotIn(TOKEN, out)
         self.assertNotIn(TOKEN, json.dumps(self.saved()))
         self.assertIn("***", out)
+
+    def test_published_but_not_recorded_is_said_plainly(self):
+        before = self.push("prije")
+        self.post()
+        commit = self.push("objava")
+        real, calls = objavi.Repo.save, []
+
+        def save(repo, post_id, result, first=False):
+            if first:
+                return real(repo, post_id, result, first=True)
+            calls.append(1)
+            raise objavi.Refused("git push nije uspeo.")
+
+        with mock.patch.object(objavi.Repo, "save", save), mock.patch.object(objavi.time, "sleep"):
+            code, out = self.run_main(before, commit)
+        self.assertEqual((code, len(calls), self.server.state["published"]), (1, 4, 1))
+        self.assertIn("JESTE izašla", out)
+        self.assertIn("media1", out)
+        self.assertIn("instagram.com/p/test", out)
+        self.assertNotIn("Odbijeno", out)
 
     def test_two_new_posts_in_one_push_are_refused(self):
         before = self.push("prije")

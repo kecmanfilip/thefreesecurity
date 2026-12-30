@@ -31,6 +31,10 @@ class Refused(Exception):
     """The post or the account is not acceptable; nothing was published."""
 
 
+class NotRecorded(Exception):
+    """Published, but the result could not be written to the branch."""
+
+
 class ApiError(Exception):
     def __init__(self, message, sure=True):
         super().__init__(message)
@@ -234,6 +238,33 @@ class Repo:
         self.git("push", "-q", "origin", f"HEAD:{BRANCH}")
 
 
+def wait_finished(graph, container, wait, attempts):
+    for _ in range(attempts):
+        status = graph.call("GET", container, fields="status_code").get("status_code")
+        if status == "FINISHED":
+            return
+        if status in ("ERROR", "EXPIRED"):
+            raise ApiError(f"container je u stanju {status}")
+        time.sleep(wait)
+    raise ApiError("container nije završen na vreme")
+
+
+def save_published(repo, post_id, result, wait, tries=4):
+    """The post is out: a failed push must never read as a refusal."""
+    for attempt in range(tries):
+        try:
+            repo.save(post_id, result)
+            return
+        except Refused as error:
+            problem = error
+            if attempt + 1 < tries:
+                time.sleep(wait)
+    raise NotRecorded(
+        f"Objava JESTE izašla (media id {result['media_id']}, {result['permalink'] or 'bez linka'}), "
+        f"ali rezultat.json nije upisan: {problem} Ne pokrećite objavu ponovo."
+    )
+
+
 def publish(post_id, *, root, repo, graph, user_id, accounts, image_base, wait=5, attempts=60):
     if (post_dir(root, post_id) / "rezultat.json").exists():
         raise Refused("rezultat.json već postoji: ova objava je već pokretana.")
@@ -248,19 +279,15 @@ def publish(post_id, *, root, repo, graph, user_id, accounts, image_base, wait=5
     stage = "container"
     try:
         children = [graph.call("POST", f"{user_id}/media", image_url=u, is_carousel_item="true")["id"] for u in urls]
+        stage = "cekanje"
+        for child in children:
+            wait_finished(graph, child, wait, attempts)
+        stage = "container"
         parent = graph.call(
             "POST", f"{user_id}/media", media_type="CAROUSEL", children=",".join(children), caption=caption
         )["id"]
         stage = "cekanje"
-        for _ in range(attempts):
-            status = graph.call("GET", parent, fields="status_code").get("status_code")
-            if status == "FINISHED":
-                break
-            if status in ("ERROR", "EXPIRED"):
-                raise ApiError(f"container je u stanju {status}")
-            time.sleep(wait)
-        else:
-            raise ApiError("container nije završen na vreme")
+        wait_finished(graph, parent, wait, attempts)
         stage = "media_publish"
         media_id = graph.call("POST", f"{user_id}/media_publish", creation_id=parent)["id"]
     except (ApiError, KeyError) as error:
@@ -273,7 +300,7 @@ def publish(post_id, *, root, repo, graph, user_id, accounts, image_base, wait=5
     except ApiError:
         permalink = None
     result = {"stanje": "objavljeno", "media_id": media_id, "permalink": permalink, "vreme": now()}
-    repo.save(post_id, result)
+    save_published(repo, post_id, result, wait)
     return result
 
 
@@ -327,6 +354,9 @@ def main(argv, env=os.environ, root="."):
         )
         print(graph.clean(json.dumps(result, ensure_ascii=False)))
         return 0 if result["stanje"] == "objavljeno" else 1
+    except NotRecorded as error:
+        print(graph.clean(str(error)))
+        return 1
     except (Refused, ApiError) as error:
         print(graph.clean(f"Odbijeno: {error}"))
         return 1

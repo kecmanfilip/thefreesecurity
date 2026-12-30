@@ -6,11 +6,11 @@ Ova grana je odvojena od sajta. Nikada se ne spaja u `main`, jer push na `main` 
 
 1. Repozitorijum, Settings, Environments, New environment: `instagram-tfs`.
 2. U tom okruženju: Deployment branches and tags, Selected branches, samo `instagram`.
-3. Required reviewers: uključiti i dodati sebe. Tada svaka objava čeka vaš klik.
+3. Required reviewers: po vašem izboru. Ako dodate sebe, svaka objava čeka vaš klik (preporučeno).
 4. Environment secrets: `IG_ACCESS_TOKEN` (dugotrajni token iz Meta aplikacije).
 5. Environment variables: `IG_USER_ID` (broj Instagram poslovnog naloga).
-6. U `nalozi.json` upisati Instagram korisničko ime, bez @. Dok je prazno, sve se odbija.
-7. Provera veze: napraviti ili izmeniti `provera/tfs.txt` i poslati na granu. Samo čita ime naloga i limit.
+6. Instagram korisničko ime je u `nalozi.json` (`thefreesecurity`).
+7. Tek kada okruženje postoji, provera veze: napraviti ili izmeniti `provera/tfs.txt` i poslati na granu. Samo čita ime naloga i limit.
 
 ## Objava
 
@@ -28,4 +28,4 @@ objava izašla. Tek ako nije, obrišite `rezultat.json` i pošaljite, što je no
 ## Ograničenja
 
 Repozitorijum je javan: slike i opis vide se na GitHubu pre nego što izađu na Instagram. Polje `odobrenje` nije dokaz
-identiteta, jer ga može upisati svako ko može da pošalje izmenu na ovu granu; zato je bitan korak 3.
+identiteta, jer ga može upisati svako ko može da pošalje izmenu na ovu granu; protiv toga pomaže korak 3.
