@@ -1,0 +1,15 @@
+AI agenti su za oko 16 sati zabeležili ulaz u 37 sistema u Uzbekistanu. Čovek im je zadavao ciljeve, a oni su sami birali korake.
+
+To je 28. decembra objavila kompanija Group-IB, koja je pronašla fajlove na otvorenom serveru napadača. Brojke su zabeležili sami agenti i nisu nezavisno potvrđene.
+
+Najvažnije je kako su ušli. Nijedan propust nije bio nov. Koristili su propuste koji su već bili javno poznati, fabričke lozinke i servise bez ikakve lozinke.
+
+Ne iznenađuje nas ova vest. Vrlo verovatno je takva situacija, nažalost, u mnogo više država, pa i kod nas na Balkanu. Ne vrše se provere bezbednosti koje moraju da se vrše, a o tome se ne priča da se ne bi uništavala reputacija firmi, zaposlenih i direktora. Svest je jedan od najvećih problema i nju pokušavamo da podignemo.
+
+Imaš malu firmu? Slobodno nam se javi za besplatnu proveru bezbednosti, u poruke ili na thefreesecurity.com.
+
+A šta ti misliš, kakva je situacija kod nas?
+
+Izvor: Group-IB, izveštaj CaravanCrawler, 28. decembar 2026.
+
+#sajberbezbednost #vestackainteligencija #aiagenti #malefirme #bezbednost
