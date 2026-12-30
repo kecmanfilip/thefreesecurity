@@ -1,0 +1,37 @@
+name: Objavi na Instagram
+
+on:
+  push:
+    branches: [instagram]
+    paths:
+      - "objave/**"
+      - "provera/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: instagram
+  cancel-in-progress: false
+
+jobs:
+  objavi:
+    runs-on: ubuntu-latest
+    environment: instagram-tfs
+    steps:
+      # actions/checkout v4.3.0
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955
+        with:
+          fetch-depth: 0
+
+      - name: Testovi (bez Mete i bez tokena)
+        run: python3 -m unittest -q test_objavi
+
+      - name: Objava ili provera
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ vars.IG_USER_ID }}
+          PRE: ${{ github.event.before }}
+          COMMIT: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: python3 objavi.py push
